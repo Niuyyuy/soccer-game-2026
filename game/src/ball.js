@@ -3,7 +3,7 @@ import { PITCH, BALL_RADIUS } from './config.js';
 import { clamp, dist } from './rng.js';
 
 export function createBall() {
-  return { x: 480, y: 312, vx: 0, vy: 0, z: 0, vz: 0, owner: null, lastTouch: -1, spin: 0 };
+  return { x: 480, y: 312, vx: 0, vy: 0, z: 0, vz: 0, owner: null, lastTouch: -1, spin: 0, postHits: 0, postFlash: 0 };
 }
 
 export function resetBallForKickoff(ball) {
@@ -16,6 +16,8 @@ export function resetBallForKickoff(ball) {
   ball.owner = null;
   ball.lastTouch = -1;
   ball.spin = 0;
+  ball.postHits = 0;
+  ball.postFlash = 0;
 }
 
 // Move a free ball one step. Returns 'home-goal' | 'away-goal' | null.
@@ -26,9 +28,16 @@ export function stepBall(ball, dt) {
   ball.z += ball.vz * dt;
   if (ball.z > 0) ball.vz -= 620 * dt;
   if (ball.z <= 0) {
-    ball.z = 0;
-    ball.vz = 0;
+    // A hard-hit ball bounces once off the turf instead of dying flat.
+    if (ball.vz < -170) {
+      ball.z = 0.5;
+      ball.vz = -ball.vz * 0.42;
+    } else {
+      ball.z = 0;
+      ball.vz = 0;
+    }
   }
+  if (ball.postFlash > 0) ball.postFlash -= dt;
   const drag = Math.pow(0.32, dt);
   ball.vx *= drag;
   ball.vy *= drag;
@@ -39,6 +48,15 @@ export function stepBall(ball, dt) {
   // A goal counts only once the ball is fully inside the net's depth;
   // outside the mouth the frame bounces it back.
   const inMouth = ball.y > PITCH.goalTop + 2 && ball.y < PITCH.goalBottom - 2;
+  // Clipping the woodwork counts as a post hit: the match loop turns it
+  // into an "OFF THE POST!" moment with a clang.
+  const nearPost =
+    (Math.abs(ball.x - PITCH.left) < BALL_RADIUS + 4 || Math.abs(ball.x - PITCH.right) < BALL_RADIUS + 4) &&
+    (Math.abs(ball.y - PITCH.goalTop) < 10 || Math.abs(ball.y - PITCH.goalBottom) < 10);
+  if (nearPost && ball.postFlash <= 0 && Math.hypot(ball.vx, ball.vy) > 180) {
+    ball.postHits += 1;
+    ball.postFlash = 0.6;
+  }
   if (ball.x - BALL_RADIUS <= PITCH.left - PITCH.goalDepth) {
     if (inMouth) return 'away-goal';
     ball.x = PITCH.left - PITCH.goalDepth + BALL_RADIUS;

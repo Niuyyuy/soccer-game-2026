@@ -11,6 +11,7 @@ export function createInput(canvas) {
     shootPressed: false,
     restartPressed: false,
     startPressed: false,
+    switchPressed: false, // Q cycles control to the next teammate
     click: null, // {x, y} in canvas pixels, consumed by the loop
     hover: { x: 0, y: 0 },
     anyKey: false,
@@ -50,6 +51,9 @@ export function createInput(canvas) {
       ev.preventDefault();
     } else if (ev.code === 'KeyR') {
       input.restartPressed = true;
+    } else if (ev.code === 'KeyQ') {
+      input.switchPressed = true;
+      input.anyKey = true;
     } else if (ev.code === 'Enter') {
       input.startPressed = true;
     }
@@ -91,6 +95,7 @@ export function createInput(canvas) {
     input.shootPressed = false;
     input.restartPressed = false;
     input.startPressed = false;
+    input.switchPressed = false;
     input.click = null;
     input.anyKey = false;
   };

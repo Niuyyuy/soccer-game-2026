@@ -11,8 +11,9 @@ An original 2D soccer game built for the [make.fun best soccer game bounty](http
 Open `game/index.html` from any static server (for example `node serve.ts`, then http://localhost:8080) and play in desktop Chrome. No network needed.
 
 - **Move:** WASD or arrow keys — **Shift** to sprint (drains stamina, shown under your player)
-- **Pass:** Space — threads the ball to the best-placed teammate
-- **Shoot:** X — aims for the far corner
+- **Pass:** Space — threads a lead pass to the best-placed teammate, and control follows the receiver
+- **Shoot:** X — aims for the far corner from the keeper
+- **Switch player:** Q cycles control to the next teammate
 - **Mouse:** click a teammate to control them, click the pitch to run there
 - **Kick off:** Enter or click — **R** restarts after full time
 
@@ -20,8 +21,9 @@ Open `game/index.html` from any static server (for example `node serve.ts`, then
 
 - 5-a-side teams with a goalkeeper, defenders, midfield and a forward, each with their own shape and role
 - Passing, shooting, dribbling, tackling and sprint stamina that reward building a move instead of chasing the ball
-- Simple team AI: teammates make runs into space, opponents press the carrier, keepers track the ball
-- A scoreboard and a running clock, goal celebrations with a cheering crowd, and a full-time result with a restart
+- Simple team AI: teammates make runs into space, opponents press the carrier, defenders drop goal-side, and keepers dive to meet shots or rush out to cut the angle
+- Lead passes that meet a runner in stride, shots aimed at the far corner from the keeper, and a pass-target marker showing where your pass will go
+- A scoreboard and a running clock, a match feed naming each goal and tackle, goal celebrations with a cheering crowd that swells as the ball nears a goal, off-the-post moments with a clang, and golden-goal overtime when a match ends level — a full-time result with a restart
 - Deterministic screenshot scenes: `?shot=start`, `?shot=play` and `?shot=end` (with `&seed=1`) stage the kickoff, a mid-match attack and the final whistle
 
 Everything is original: the team names, the art, the sounds (WebAudio whistles and crowd noise) and the code. No external assets, no libraries.

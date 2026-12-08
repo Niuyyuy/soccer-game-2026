@@ -61,6 +61,12 @@ export function createSound() {
     pass() {
       tone(320, 0.07, 'triangle', 0.12);
     },
+    clang() {
+      // The ball rattling the woodwork: a bright metallic ring.
+      tone(620, 0.22, 'square', 0.1);
+      tone(931, 0.3, 'square', 0.06, 0.02);
+      noiseBurst(0.08, 0.1, 3200);
+    },
     whistle(times) {
       // A short blast to start, three long ones at full time.
       for (let i = 0; i < times; i++) tone(2350, 0.28, 'square', 0.07, i * 0.36);
@@ -101,6 +107,10 @@ export function createSound() {
         try { crowdNodes.src.stop(); } catch (e) { /* already stopped */ }
         crowdNodes = null;
       }
+    },
+    setCrowdLevel(level) {
+      // The crowd murmur swells with the danger: 0 is a hush, 1 a roar.
+      if (crowdGain) crowdGain.gain.value = 0.02 + Math.max(0, Math.min(1, level)) * 0.05;
     },
   };
 }

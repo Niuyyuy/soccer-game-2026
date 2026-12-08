@@ -1,6 +1,7 @@
 // All canvas drawing: pitch, stands, players, ball, HUD and banners.
 import { PITCH, TEAMS, PLAYER_RADIUS } from './config.js';
 import { ballScreenPos } from './ball.js';
+import { bestPassTarget } from './players.js';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -12,26 +13,30 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawPitch(ctx, time) {
-  // Stands and crowd ring.
+function drawPitch(ctx, time, excitement) {
+  // Stands and crowd ring. The crowd bobs with the match: a slow ripple
+  // normally, a jump when the excitement peaks after a goal or a near miss.
   ctx.fillStyle = '#274b33';
   ctx.fillRect(0, 0, PITCH.width, PITCH.height);
   const crowdCols = ['#d8d3c8', '#e8b64c', '#7fb3d5', '#e07856', '#a3d9a5', '#c9a0dc'];
+  const jump = excitement * excitement * 3.5;
   for (let row = 0; row < 3; row++) {
     for (let i = 0; i < 64; i++) {
       const x = 14 + i * 14.6 + (row % 2) * 7;
       const y = 8 + row * 11;
+      const bob = Math.sin(time * 2.4 + i * 0.9 + row * 1.7) * (0.6 + jump);
       ctx.fillStyle = crowdCols[(i * 7 + row * 3) % crowdCols.length];
-      ctx.fillRect(x, y, 6, 7);
-      ctx.fillRect(x, PITCH.height - 26 + row * 11, 6, 7);
+      ctx.fillRect(x, y + bob, 6, 7);
+      ctx.fillRect(x, PITCH.height - 26 + row * 11 + bob, 6, 7);
     }
   }
   for (let row = 0; row < 3; row++) {
     for (let i = 0; i < 34; i++) {
       const y = 74 + i * 13.4;
+      const bob = Math.sin(time * 2.4 + i * 1.1 + row * 2.1) * (0.6 + jump);
       ctx.fillStyle = crowdCols[(i * 5 + row) % crowdCols.length];
-      ctx.fillRect(6 + row * 10, y, 7, 6);
-      ctx.fillRect(PITCH.width - 36 + row * 10, y, 7, 6);
+      ctx.fillRect(6 + row * 10, y + bob, 7, 6);
+      ctx.fillRect(PITCH.width - 36 + row * 10, y + bob, 7, 6);
     }
   }
 
@@ -100,7 +105,7 @@ function drawPitch(ctx, time) {
   void time;
 }
 
-function drawPlayer(ctx, p, isControlled, isCarrier) {
+function drawPlayer(ctx, p, isControlled, isCarrier, time) {
   const team = TEAMS[p.team];
   const bob = p.celebrate > 0 ? Math.sin(p.celebrate * 14) * 4 : 0;
   // Shadow.
@@ -108,6 +113,20 @@ function drawPlayer(ctx, p, isControlled, isCarrier) {
   ctx.beginPath();
   ctx.ellipse(p.x, p.y + PLAYER_RADIUS - 1, 12, 5, 0, 0, Math.PI * 2);
   ctx.fill();
+  // Running legs: two feet that scissor while the player moves, so a
+  // sprint reads as a sprint instead of a sliding disc.
+  const speed = Math.hypot(p.vx, p.vy);
+  if (speed > 40) {
+    const stride = Math.sin(time * 15 + p.id * 1.7) * 6;
+    const ang = Math.atan2(p.vy, p.vx);
+    const px = Math.cos(ang);
+    const py = Math.sin(ang);
+    ctx.fillStyle = 'rgba(20,20,24,0.85)';
+    ctx.beginPath();
+    ctx.arc(p.x + px * stride, p.y + PLAYER_RADIUS - 3 + py * stride * 0.4, 3.2, 0, Math.PI * 2);
+    ctx.arc(p.x - px * stride, p.y + PLAYER_RADIUS - 3 - py * stride * 0.4, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // Selection ring for the user-controlled player.
   if (isControlled) {
     ctx.strokeStyle = '#ffd94d';
@@ -143,6 +162,14 @@ function drawPlayer(ctx, p, isControlled, isCarrier) {
     ctx.arc(p.x, p.y + bob, PLAYER_RADIUS + 3, 0, Math.PI * 2);
     ctx.stroke();
   }
+  // A short tick shows which way the player faces, so a dribble reads.
+  const fa = p.faceAngle ?? 0;
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(p.x + Math.cos(fa) * (PLAYER_RADIUS - 2), p.y + bob + Math.sin(fa) * (PLAYER_RADIUS - 2));
+  ctx.lineTo(p.x + Math.cos(fa) * (PLAYER_RADIUS + 4), p.y + bob + Math.sin(fa) * (PLAYER_RADIUS + 4));
+  ctx.stroke();
 }
 
 function drawBall(ctx, ball) {
@@ -183,7 +210,7 @@ export function formatClock(seconds) {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
-function drawScoreboard(ctx, match) {
+function drawScoreboard(ctx, match, lastEvent) {
   const { score, clock, state } = match;
   ctx.fillStyle = 'rgba(12,20,16,0.88)';
   roundRect(ctx, 250, 8, 460, 46, 10);
@@ -206,8 +233,19 @@ function drawScoreboard(ctx, match) {
   ctx.fillText(formatClock(clock), 480, 28);
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
   ctx.font = '12px sans-serif';
-  const label = state === 'fulltime' ? 'FULL TIME' : state === 'goal' ? 'GOAL!' : state === 'title' ? 'KICK OFF' : '2ND HALF';
+  const label = state === 'fulltime' ? 'FULL TIME' : state === 'goal' ? 'GOAL!' : match.overtime ? 'GOLDEN GOAL' : state === 'title' ? 'KICK OFF' : '2ND HALF';
   ctx.fillText(label, 480, 46);
+  // Match feed: the latest moment, one line under the scoreboard.
+  if (lastEvent) {
+    ctx.fillStyle = 'rgba(10,16,12,0.66)';
+    const w = ctx.measureText(lastEvent).width + 20;
+    roundRect(ctx, 480 - w / 2, 58, w, 20, 9);
+    ctx.fill();
+    ctx.fillStyle = '#ffe9a8';
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(lastEvent, 480, 68);
+  }
 }
 
 function drawBanner(ctx, title, sub) {
@@ -233,7 +271,7 @@ function drawHelp(ctx) {
   ctx.font = '15px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Move: WASD / arrows  •  Sprint: Shift  •  Pass: Space  •  Shoot: X', 480, 494);
+  ctx.fillText('Move: WASD / arrows  •  Sprint: Shift  •  Pass: Space  •  Shoot: X  •  Switch player: Q', 480, 494);
   ctx.fillText('Mouse: click a teammate to control them, click the pitch to run there', 480, 518);
   ctx.fillText('Press Enter or click to kick off  •  R restarts after full time', 480, 540);
 }
@@ -241,12 +279,32 @@ function drawHelp(ctx) {
 // ------------------------------------------------------------------ main render
 
 export function render(ctx, game) {
-  const { match, ball, squads, controlled, time } = game;
+  const { match, ball, squads, controlled, time, excitement, lastEvent, toast } = game;
   ctx.clearRect(0, 0, PITCH.width, PITCH.height);
-  drawPitch(ctx, time);
+  drawPitch(ctx, time, excitement);
 
   const players = squads[0].concat(squads[1]);
   const carrier = ball.owner;
+  // Show the pass target: a gold marker over the teammate a pass would
+  // find, so the player can shape a move at a glance.
+  if (carrier && carrier.team === 0 && carrier === controlled && match.state === 'playing') {
+    const mate = bestPassTarget(carrier, squads[0]);
+    if (mate) {
+      const pulse = 5 + Math.sin(time * 6) * 1.5;
+      ctx.strokeStyle = '#ffd94d';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(mate.x, mate.y, PLAYER_RADIUS + pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = 'rgba(255,217,77,0.5)';
+      ctx.beginPath();
+      ctx.moveTo(carrier.x, carrier.y);
+      ctx.lineTo(mate.x, mate.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
   // Draw the ball under the players when it is on the ground behind them.
   const sorted = [...players].sort((a, b) => a.y - b.y);
   let ballDrawn = false;
@@ -255,18 +313,30 @@ export function render(ctx, game) {
       drawBall(ctx, ball);
       ballDrawn = true;
     }
-    drawPlayer(ctx, p, p === controlled, p === carrier);
+    drawPlayer(ctx, p, p === controlled, p === carrier, time);
   }
   if (!ballDrawn) drawBall(ctx, ball);
 
-  drawScoreboard(ctx, match);
+  drawScoreboard(ctx, match, lastEvent);
+
+  // Toast banner for big moments: off the post, golden goal.
+  if (toast && toast.timer > 0) {
+    ctx.fillStyle = 'rgba(10,16,12,0.72)';
+    ctx.fillRect(0, 140, PITCH.width, 52);
+    ctx.fillStyle = '#ffd94d';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(toast.text, 480, 166);
+  }
 
   if (match.state === 'title') {
     drawBanner(ctx, 'EMBER STRIKERS vs AZURE TIDE', 'First to the final whistle wins — press Enter or click to kick off');
     drawHelp(ctx);
   } else if (match.state === 'goal') {
     const scorer = TEAMS[match.lastScorer];
-    drawBanner(ctx, 'GOAL!', `${scorer.name} score — ${match.score[0]} : ${match.score[1]}`);
+    const who = match.lastScorerName ? `${match.lastScorerName} scores for ${scorer.name}` : `${scorer.name} score`;
+    drawBanner(ctx, 'GOAL!', `${who} — ${match.score[0]} : ${match.score[1]}`);
   } else if (match.state === 'fulltime') {
     const [h, a] = match.score;
     const result = h > a ? 'Ember Strikers win!' : a > h ? 'Azure Tide win!' : 'It ends level — a draw!';
