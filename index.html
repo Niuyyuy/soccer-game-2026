@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Ember Strikers vs Azure Tide — an original 2D soccer game: pass, shoot, sprint and win a two-minute match.">
+<title>Ember Strikers vs Azure Tide — a tiny soccer game</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <canvas id="game" width="960" height="600" aria-label="Ember Strikers versus Azure Tide soccer game"></canvas>
+  <p class="hint">WASD / arrows to move &middot; Shift to sprint &middot; Space to pass &middot; X to shoot &middot; click a teammate to control them</p>
+  <p class="hint small">Ember Strikers (orange) vs Azure Tide (blue) &middot; two-minute match &middot; most goals at full time wins</p>
+</main>
+<script type="module">
+import { boot } from './src/main.js';
+boot(document.getElementById('game'));
+</script>
+</body>
+</html>
