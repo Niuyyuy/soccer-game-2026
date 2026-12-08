@@ -53,3 +53,17 @@ export const BALL_RADIUS = 8;
 export const WALK_SPEED = 165;
 export const SPRINT_SPEED = 245;
 export const MAX_STAMINA = 100;
+
+// Golden-goal overtime: a drawn match at full time keeps going until the
+// next goal, but never longer than this many extra seconds — a draw then
+// stands and the match still ends.
+export const OVERTIME_SECONDS = 60;
+
+// How fast a keeper can dive across his line to meet a shot.
+export const KEEPER_DIVE_SPEED = 305;
+
+// How far ahead of a moving teammate a pass is aimed, in seconds of their run.
+export const PASS_LEAD_SECONDS = 0.35;
+
+// A tackle only lands when the defender is this close to the ball carrier.
+export const TACKLE_RANGE = 26;
